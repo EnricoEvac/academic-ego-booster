@@ -66,6 +66,20 @@ nav{overflow-x:auto}nav button{flex:1 0 auto;padding:0 12px}
 .cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cmp .row{flex-direction:column}
 .tbl{width:100%;border-collapse:collapse;margin:12px 0;font-size:15px}.tbl th,.tbl td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}.tbl th:first-child{text-align:left;font-weight:600}.tbl tr.ty th{font-weight:400;padding-left:18px;color:var(--mute)}.tbl td{font-variant-numeric:tabular-nums}
 .sel{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin:0 0 4px}.sel input{width:auto;min-height:0}
+.gs{display:flex;gap:10px;margin:10px 0;line-height:1.4}.gs .n{flex:none;width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--exit-hi),var(--exit));color:var(--on-exit);font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.tip{margin-top:10px;border-left:4px solid var(--amber,#ffb21e);background:rgba(255,178,30,.1);border-radius:6px;padding:10px 12px;font-size:14px;line-height:1.4}
+.gl{margin:0;padding-left:20px}.gl li{margin:6px 0;line-height:1.4}
+.mapbox{position:relative;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:16px;overflow:hidden;color:var(--exit-hi)}
+#map{display:block;width:100%;height:auto;touch-action:none;cursor:grab;user-select:none}
+.mapbtn{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}.mapbtn button{width:36px;height:36px;min-height:0;padding:0;font-size:20px;line-height:1;background:rgba(6,32,26,.8)}
+.bub{fill:var(--exit-hi);fill-opacity:.82;stroke:#06201a;stroke-width:.4;cursor:pointer}.bub.on{fill:var(--amber)}
+.mapbox text{fill:var(--on-exit);font-weight:800;text-anchor:middle;pointer-events:none}
+.crow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;margin:5px 0;font-weight:600}
+.bar{height:6px;background:rgba(255,255,255,.1);border-radius:3px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--exit),var(--exit-hi))}
+.item.me{border-color:rgba(255,178,30,.75);box-shadow:inset 4px 0 0 var(--amber)}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-height:78vh;overflow:auto;max-width:680px;margin:0 auto;background:var(--bg2);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -14px 40px rgba(0,0,0,.6)}
+.sheet a{text-decoration:none}
 @media (prefers-reduced-motion:reduce){button{transition:none}}
 </style>
 </head>
@@ -76,6 +90,7 @@ nav{overflow-x:auto}nav button{flex:1 0 auto;padding:0 12px}
 <div id="view"></div>
 </main>
 <nav id="nav"></nav>
+<div id="sheet"></div>
 <script>
 const API='https://api.openalex.org',KEY='scholarwatch.v1',STALE=30*60*1000;
 const STOP=new Set(['with','from','that','this','their','using','based','study','studies','analysis','research','between','through']);
@@ -83,7 +98,10 @@ const $=s=>document.querySelector(s);
 const su=u=>/^https?:\/\//i.test(String(u||''))?esc(u):'#';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S=load(),tab='home',busy=false,quota=false;const pg={},TOP={};
-function X0(v){return{sort:{authors:'date',journals:'rel',topics:'rel',home:'date',...((v&&v.sort)||{})},email:(v&&v.email)||'',cmp:(v&&v.cmp)||{a:null,b:null},sc:(v&&v.sc)||{},tk:(v&&v.tk)||[]}}
+function X0(v){
+  const lbm=(v&&v.sort&&['papers','cites','h'].includes(v.sort.lbm))?v.sort.lbm:'cites';
+  return{sort:{authors:'date',journals:'rel',topics:'rel',home:'date',citv:'papers',...((v&&v.sort)||{}),lbm},email:(v&&v.email)||'',cmp:(v&&v.cmp)||{a:null,b:null},sc:(v&&v.sc)||{},tk:(v&&v.tk)||[],co:(v&&v.co)||null,ca:(v&&v.ca)||null,lb:{topic:(v&&v.lb&&v.lb.topic)||null,period:(v&&v.lb&&v.lb.period)||'10'},lbc:(v&&v.lbc)||{}}
+}
 function load(){try{const v=JSON.parse(localStorage.getItem(KEY))||{};return{me:v.me||null,r:v.r||[],j:v.j||[],sv:v.sv||[],cit:v.cit||{list:[],checked:0},since:v.since||0,key:v.key||'',pp:v.pp||10,use:v.use||{d:'',n:0},...X0(v)}}catch(e){return{me:null,r:[],j:[],sv:[],cit:{list:[],checked:0},since:0,key:'',pp:10,use:{d:'',n:0},...X0(null)}}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const sid=u=>String(u).split('/').pop();
@@ -119,7 +137,7 @@ function addForm(kind,ph){return'<div class="add" data-kind="'+kind+'"><form cla
 const rmList=(arr,kind)=>arr.length?arr.map(r=>'<div class="item"><div class="rc"><div class="who">'+av(r)+'<div><div class="t">'+esc(r.name)+'</div><small>'+esc(r.sub||'')+'</small></div></div><button class="l" data-rm="'+kind+':'+esc(r.id)+'">Unfollow</button></div></div>').join(''):'<div class="empty">Nobody here yet.</div>';
 function page(a,key){const pp=S.pp,n=Math.max(1,Math.ceil(a.length/pp));pg[key]=Math.min(pg[key]||0,n-1);return a.slice(pg[key]*pp,(pg[key]+1)*pp)}
 function pager(key,total){if(total<=5)return'';const pp=S.pp,n=Math.ceil(total/pp),p=Math.min(pg[key]||0,n-1);return'<div class="pager"><select data-pp aria-label="Papers per page">'+[5,10,20,50].map(x=>'<option'+(x===pp?' selected':'')+'>'+x+'</option>').join('')+'</select><span class="k">per page</span><span class="sp"></span><button data-pg="'+key+':-1"'+(p<=0?' disabled':'')+' aria-label="Previous page">‹</button><span class="k">'+(p+1)+' / '+n+'</span><button data-pg="'+key+':1"'+(p>=n-1?' disabled':'')+' aria-label="Next page">›</button></div>'}
-const settings=()=>'<h2>Settings</h2><div class="item"><div class="k"><b>OpenAlex API key</b> (optional, free)</div><p class="sub" style="margin:4px 0 8px">OpenAlex gives keyless use only a tiny daily budget. Get a free key at openalex.org/settings/api. It is stored only on this device and is not included in exports.</p><form class="row" id="keyf" autocomplete="off"><input id="keyin" type="password" placeholder="'+(S.key?'Key saved (…'+esc(S.key.slice(-4))+')':'Paste your API key')+'" aria-label="OpenAlex API key"><button class="p" type="submit">Save</button>'+(S.key?'<button type="button" data-act="nokey">Remove</button>':'')+'</form><div class="msg" id="kmsg"></div><div class="k">Requests today: <b>'+(S.use.d===new Date().toISOString().slice(0,10)?S.use.n:0)+'</b> · repeat requests are served from a cache</div></div>';
+const settings=()=>'<h2>Settings</h2><div class="item"><div class="k"><b>OpenAlex API key</b> (optional, free)</div><p class="sub" style="margin:4px 0 8px">OpenAlex gives keyless use only a tiny daily budget. Get a free key at openalex.org/settings/api-key (step by step in the Guide tab). It is stored only on this device and is not included in exports.</p><form class="row" id="keyf" autocomplete="off"><input id="keyin" type="password" placeholder="'+(S.key?'Key saved (…'+esc(S.key.slice(-4))+')':'Paste your API key')+'" aria-label="OpenAlex API key"><button class="p" type="submit">Save</button>'+(S.key?'<button type="button" data-act="nokey">Remove</button>':'')+'</form><div class="msg" id="kmsg"></div><div class="k">Requests today: <b>'+(S.use.d===new Date().toISOString().slice(0,10)?S.use.n:0)+'</b> · repeat requests are served from a cache</div></div>';
 const EMPTY=t=>'<div class="empty">'+t+'</div>';
 
 function view(){
@@ -136,7 +154,7 @@ function view(){
     h+=settings();
   }else if(tab==='cites'){
     const l=(S.cit.list||[]);
-    h='<h2>Papers citing your work, newest first</h2>'+(!S.me?EMPTY('Set your profile on the Home tab first.'):l.length?pager('cites',l.length)+page(l,'cites').map(p=>card(p,'Cites you',(p.of&&p.of.length?'<div class="k">Cites: '+esc(p.of.join('; '))+'</div>':''))).join('')+pager('cites',l.length)+'<p class="sub">Showing the 60 most recent citing papers found in OpenAlex.</p>':EMPTY('No citations found yet.'));
+    h=S.sort.citv==='authors'?'<h2>Authors who cite you most</h2>'+sortbar('citv',CITV)+caView():'<h2>Papers citing your work, newest first</h2>'+sortbar('citv',CITV)+(!S.me?EMPTY('Set your profile on the Home tab first.'):l.length?pager('cites',l.length)+page(l,'cites').map(p=>card(p,'Cites you',(p.of&&p.of.length?'<div class="k">Cites: '+esc(p.of.join('; '))+'</div>':''))).join('')+pager('cites',l.length)+'<p class="sub">Showing the 60 most recent citing papers found in OpenAlex.</p>':EMPTY('No citations found yet.'));
   }else if(tab==='authors'){
     const ps=S.r.flatMap(r=>wl(r,r.name)).map(p=>({...p,r:rel(p)})).sort(cmpBy('authors')).slice(0,100);
     h='<h2>Latest papers from authors you follow</h2>'+sortbar('authors')+(ps.length?pager('authors',ps.length)+page(ps,'authors').map(p=>card(p,p.jn,'<div class="k">'+p.c+' citation'+(p.c===1?'':'s')+'</div>'+(p.r.m.length?'<div class="k">Matches your research: '+esc(p.r.m.join(', '))+'</div>':''),true)).join('')+pager('authors',ps.length):EMPTY('Follow researchers to see their most recent papers.'))
@@ -148,16 +166,20 @@ function view(){
     +(ps.length?pager('journals',ps.length)+page(ps,'journals').map(p=>card(p,p.jn,p.r.m.length?'<div class="k">Matches your research: '+esc(p.r.m.join(', '))+'</div>':'')).join('')+pager('journals',ps.length):EMPTY('Follow a journal to see its latest papers with abstracts.'))
     +'<h2>Journals you follow</h2>'+rmList(S.j.map(j=>({id:j.id,name:j.name,img:j.img,wp:j.wp,sub:j.sub})),'j')
     +'<h2>Follow a journal</h2>'+addForm('journal','Journal name or ISSN');
+  }else if(tab==='lb'){h=lbView()
+  }else if(tab==='co'){h=coView()
+  }else if(tab==='guide'){h=guideView()
   }else if(tab==='topics'){h=topicsView()
   }else if(tab==='compare'){h=cmpView()
   }else{
     h='<h2>Saved papers</h2>'+(S.sv.length?emailPanel()+pager('saved',S.sv.length)+page(S.sv,'saved').map(p=>'<label class="sel"><input type="checkbox" data-sel="'+esc(p.id)+'"'+(NOSEL.has(p.id)?'':' checked')+'> Include in email</label>'+card({...p,ts:0},p.jn||'Saved')).join('')+pager('saved',S.sv.length):EMPTY('Tap “Save paper” on any journal or citation result to keep it here.'));
   }
   $('#view').innerHTML=(tab==='home'?'<p class="credit">Developed by Enrico Ronchi</p>':'')+h;
-  const nb=[['home','Home',nW(S.me)],['cites','Citations',(S.cit.list||[]).filter(p=>isNew(p.ts)).length],['authors','Authors',S.r.reduce((n,r)=>n+nW(r),0)],['journals','Journals',nP(S.j)],['topics','Topics',0],['compare','Compare',0],['saved','Saved',0]];
+  const nb=[['home','Home',nW(S.me)],['cites','Citations',(S.cit.list||[]).filter(p=>isNew(p.ts)).length],['authors','Authors',S.r.reduce((n,r)=>n+nW(r),0)],['journals','Journals',nP(S.j)],['topics','Topics',0],['lb','Leaderboard',0],['compare','Compare',0],['co','Top co-authors',0],['saved','Saved',0],['guide','Guide',0]];
   $('#nav').innerHTML=nb.map(([k,l,n])=>'<button data-tab="'+k+'" class="'+(tab===k?'on':'')+'">'+l+(n?' ('+n+')':'')+'</button>').join('');
+  $('#sheet').innerHTML=sheetHTML();
   const un=nb.reduce((n,x)=>n+x[2],0);document.title=(un?'('+un+') ':'')+'Academic Ego Booster';
-  $('#ttl').textContent={home:S.me?S.me.name:'Welcome',cites:'Citations',authors:'Authors',journals:'Journals',topics:'Topics',compare:'Compare',saved:'Saved'}[tab];
+  $('#ttl').textContent={home:S.me?S.me.name:'Welcome',cites:'Citations',authors:'Authors',journals:'Journals',topics:'Topics',compare:'Compare',saved:'Saved',guide:'User guide',lb:'Leaderboard',co:'Top co-authors map'}[tab];
   const all=[S.me,...S.r,...S.j].filter(Boolean),last=all.length?Math.max(...all.map(x=>x.checked||0)):0;
   if(last)$('#status').textContent='Last checked '+ago(last);
 }
@@ -240,7 +262,8 @@ function chart(series,w=640,h=240){
   const mx=Math.max(4,Math.ceil(Math.max(...all.map(p=>p[1]||0))/4)*4),L=46,R=12,T=14,B=28,X=y=>L+(ys.length===1?(w-L-R)/2:ys.indexOf(y)/(ys.length-1)*(w-L-R)),Y=v=>T+(1-v/mx)*(h-T-B);
   let g='';
   for(let i=0;i<=4;i++){const v=mx*i/4,y=Y(v);g+='<line x1="'+L+'" x2="'+(w-R)+'" y1="'+y+'" y2="'+y+'" stroke="currentColor" opacity=".18"/><text x="'+(L-6)+'" y="'+(y+4)+'" text-anchor="end" font-size="11" fill="currentColor">'+v+'</text>'}
-  g+=ys.map(y=>'<text x="'+X(y)+'" y="'+(h-8)+'" text-anchor="middle" font-size="11" fill="currentColor">'+y+'</text>').join('');
+  const five=ys.filter(y=>y%5===0),show=new Set(five.length>=2?five:[ys[0],ys[ys.length-1]]);
+  g+=ys.map(y=>'<line x1="'+X(y)+'" x2="'+X(y)+'" y1="'+(h-B)+'" y2="'+(h-B+4)+'" stroke="currentColor" opacity=".45"/>'+(show.has(y)?'<text x="'+X(y)+'" y="'+(h-8)+'" text-anchor="middle" font-size="11" fill="currentColor">'+y+'</text>':'')).join('');
   for(const s of series){const d=s.data.slice().sort((a,b)=>a[0]-b[0]);g+='<polyline fill="none" stroke="'+s.color+'" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="'+d.map(p=>X(p[0])+','+Y(p[1]||0)).join(' ')+'"/>'+d.map(p=>'<circle cx="'+X(p[0])+'" cy="'+Y(p[1]||0)+'" r="4" fill="'+s.color+'"><title>'+esc(s.name)+' '+p[0]+': '+(p[1]||0)+'</title></circle>').join('')}
   return'<div class="chart"><svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="Line chart">'+g+'</svg>'+(series.length>1?'<div class="lg k">'+series.map(s=>'<span><i style="background:'+s.color+'"></i>'+esc(s.name)+'</span>').join('')+'</div>':'')+'</div>';
 }
@@ -303,7 +326,151 @@ function mailURL(ps){let body=lst(ps)+'\n\nBibTeX:\n\n'+bibs(ps),cut=false;if(en
   return{cut,url:'mailto:'+S.email+'?subject='+encodeURIComponent('Saved papers ('+ps.length+')')+'&body='+encodeURIComponent(body)}}
 const emsg=t=>{const m=$('#emsg');if(m)m.textContent=t};
 const emailPanel=()=>'<div class="item"><div class="k"><b>Send saved papers to your email</b></div><form class="row" id="emf" autocomplete="off" style="margin-top:8px"><input id="emin" type="email" inputmode="email" value="'+esc(S.email)+'" placeholder="you@example.com" aria-label="Your email"><button type="submit">Save</button></form><div class="k" style="margin:8px 0">'+picked().length+' of '+S.sv.length+' selected</div><div class="row"><button class="p" data-act="mail">Email list + BibTeX</button><button data-act="bibshare">Share .bib file</button><button data-act="bibcopy">Copy BibTeX</button></div><div class="row" style="margin-top:6px"><button class="l" data-act="selall">Select all</button><button class="l" data-act="selnone">Select none</button></div><div class="msg" id="emsg"></div></div>';
+function guideView(){
+  const st=a=>a.map((t,i)=>'<div class="gs"><span class="n">'+(i+1)+'</span><div>'+t+'</div></div>').join(''),L=(u,t)=>'<a href="'+u+'" target="_blank" rel="noopener">'+t+'</a>';
+  return'<h2>Install the app</h2><p class="sub">Academic Ego Booster is a web app. Open the link you were given, then add it to your home screen. It opens like any other app and keeps your lists on your device.</p>'
+  +'<div class="item"><div class="t">Android: Google Chrome</div>'+st(['Open the app link in <b>Chrome</b>.','Tap the <b>⋮</b> menu at the top right, then <b>Install app</b>. If you see <b>Add to Home screen</b> instead, tap that.','Tap <b>Install</b> to confirm. The icon appears on your home screen and in your app list.'])+'</div>'
+  +'<div class="item"><div class="t">iPhone and iPad: Safari</div>'+st(['Open the app link in <b>Safari</b>.','Tap the <b>Share</b> button (the square with an arrow pointing up).','Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.'])+'</div>'
+  +'<p class="sub">Open the app once with an internet connection so it can finish installing. After that, your saved lists open offline. On a computer, Chrome shows an install icon at the right end of the address bar, and Safari on a Mac offers File, then Add to Dock, if your version supports it. If no install option appears, check that the address starts with https:// and reload the page once.</p>'
+  +'<h2>Get your free OpenAlex key</h2><p class="sub">The app reads papers and citations from OpenAlex. Without a key the daily allowance is small. A free key gives ten times more and lets you track your usage.</p>'
+  +'<div class="item">'+st(['Go to '+L('https://openalex.org/signup','openalex.org/signup')+' and create a free account (about 30 seconds).','Open the verification email and click the link. A key only works once your email is verified.','Sign in, open <b>Settings</b>, then <b>API key</b> ('+L('https://openalex.org/settings/api-key','openalex.org/settings/api-key')+'), and copy your key.','Come back here, tap <b>Home</b>, scroll down to <b>Settings</b>, paste the key and tap <b>Save</b>. <button class="l" data-tab="home">Go to Home</button>','<b>Requests today</b> in the same box shows what the app has used. The allowance resets at midnight UTC, and your OpenAlex account shows full usage ('+L('https://openalex.org/settings/usage','openalex.org/settings/usage')+').'])
+  +'<div class="tip"><b>New key, first hour:</b> OpenAlex paces brand-new accounts at first. If the app says the daily limit is reached, wait a few minutes, then tap <b>Check now</b>.</div></div>'
+  +'<h2>First steps</h2><div class="item"><ul class="gl"><li><b>Home:</b> type your name, an OpenAlex ID or an ORCID, and pick your profile.</li><li><b>Authors, Journals, Topics:</b> add the people, journals and keywords you want to follow.</li><li><b>Top co-authors:</b> load the map to see co-authors with at least 5 joint publications, ranked by most co-authored papers and grouped by country; tap a bubble or country row to inspect co-authors and open their profiles.</li><li><b>Leaderboard:</b> pick an OpenAlex topic to rank researchers by Papers, Citations, or h-index (topic).</li><li><b>Citations:</b> switch to Authors citing you to see who cites you most, including you.</li><li>Tap <b>Check now</b> to load the latest. Anything first seen since you last opened the app carries a <b>New</b> tag.</li><li><b>Home, Export:</b> back up your lists. Your API key and email are not included in the backup.</li></ul></div>'
+  +'<h2>Your data</h2><p class="sub">Everything is stored on your device. The app only contacts OpenAlex, Wikipedia and Wikidata. Developed by Enrico Ronchi.</p>';
+}
+const CY=()=>new Date().getFullYear();
+const LAND='AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf/gAAAAAAAAAAAAAAAAAAAAAAAA//////AAAAAAAAAAAAAAAAAAAAAAAH/////+AA/AAAAAAAAAAAAAAAAAAAAH8f///8AAcAAAAAAHAAAAAAAAAAAAAAAAf//4AAAAADAAf/4AAAAAAAAAH+AAAAP//4AAAAAGAD///4AAAAAB4AAfgT/gH//4AABwAIHv/////+AAAf///j54P8D//gAAP/AAf/////////8P/////+D+H/8AAAf/7///////////4f/////8H+D/A+AA+/P///////////AP/////4A8D8AAAD/////////////+AP/////wHAA4AAAP5////////////8AHwH///gH8AAAAAH4///////////8AAHAB///wH+AAAAGD5/////////8A8AAIAA////n/AAAAPCH/////////wA4AAAAAf/////wAAAbv///////////A4AAAAAP/////wAAAD////////////AgAAAAAH////8YAAAB////////////AAAAAAAD//4/+cAAAB///////////9AAAAAAAD/////AAAAB//5/Of/////5AAAAAAAD//9/gAAAAf9nwHH//////zgAAAAAAD////gAAAAfi///n/////+CAAAAAAAD///+AAAAAfCLf/n/////eCAAAAAAAB///+AAAAAfeRf///////mOAAAAAAAB///8AAAAAH+AB///////G8AAAAAAAAf//4AAAAAP/gB///////BgAAAAAAAAf//wAAAAAf//////////hAAAAAAAAAL/4wAAAAA///////////gAAAAAAAAAF/AQAAAAB///+/v/////gAAAAAAAAAD/AAAAAAD////f3/////gAAAAAAAAAAeAwAAAAD////f/D///+gAAAAAAAAAAeGOAAAAH////v/B/z/AAAAAAAAgAAAPOBgAAAD////n+A/h+wAAAAAAAAAAAH8AAAAAD////38A/B/AgAAAAAAAAAAAfgAAAAH////3wAeAfggAAAAAAAAAAAHgAAAAH/////AAcAfgAAAAAAAAAAAABDwAAAD////9wAMAXgYAAAAAAAAAAAB//AAAB/////wAMASAYAAAAAAAAAAAAH/gAAA/////gACAYAcAAAAAAAAAAAAH/8AAAfH///gAABMHAAAAAAAAAAAAAH/+AAAAB///AAAA8PAAAAAAAAAAAAAP/+AAAAB//+AAAAc+wAAAAAAAAAAAAP//AAAAD//8AAAAcewAAAAAAAAAAAAP//8AAAB//4AAAAOfw+AAAAAAAAAAAf///AAAA//wAAAAGAgPgAAAAAAAAAAP///gAAA//wAAAAB4AHwAAAAAAAAAAP///gAAA//wAAAAAAAD4AAAAAAAAAAH///AAAAf/4AAAAAAAAAAAAAAAAAAAH//+AAAA//4gAAAAAB5AAAAAAAAAAAD//+AAAA//5gAAAAAHxgAAAAAAAAAAA//+AAAA//zgAAAAAP/gAAAAAAAAAAAf/+AAAA//DgAAAAA//gAAAAAAAAAAAf/8AAAAf/DgAAAAD//4AAAAAAAAAAAf/4AAAAf/DAAAAAH//8AAAAAAAAAAAf/gAAAAf+CAAAAAH//+AAAAAAAAAAA//AAAAAP+AAAAAAH//+AAAAAAAAAAA//AAAAAP8AAAAAAH//+AAAAAAAAAAA/+AAAAAH8AAAAAAH//+AAAAAAAAAAA/8AAAAAH4AAAAAAH4f8AAAAAAAAAAA/4AAAAAAAAAAAAADAP8AAAAAAAAAAB/wAAAAAAAAAAAAAAAD4AEAAAAAAAAB/AAAAAAAAAAAAAAAAAwAGAAAAAAAAB+AAAAAAAAAAAAAAAAAwAMAAAAAAAAB8AAAAAAAAAAAAAAAAAQAYAAAAAAAAB4AAAAAAAAAAAAAAAAAAAwAAAAAAAAD4AAAAAAAAAAAAAAAAAAAAAAAAAAAAD4AAAAAAAAAAAAAAAAAAAAAAAAAAAABwAAAAAAAAAAAAAAAAAAAAAAAAAAAABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+const CEN=Object.fromEntries('AF:33,65;AL:41,20;DZ:28,3;AD:42.5,1.6;AO:-12.5,18.5;AR:-34,-64;AM:40.2,45;AU:-25,134;AT:47.5,14.5;AZ:40.3,47.6;BS:24.2,-76;BH:26,50.5;BD:24,90;BB:13.2,-59.5;BY:53.7,28;BE:50.6,4.7;BZ:17.2,-88.7;BJ:9.5,2.3;BT:27.5,90.4;BO:-17,-65;BA:44,17.8;BW:-22,24;BR:-10,-52;BN:4.5,114.7;BG:42.7,25.5;BF:12.3,-1.7;BI:-3.4,29.9;KH:12.7,104.9;CM:6,12.7;CA:56,-106;CV:16,-24;CF:6.6,20.9;TD:15.5,18.7;CL:-30,-71;CN:35,103;CO:4,-72;KM:-11.9,43.7;CG:-0.7,15;CD:-3,23.6;CR:9.9,-84;CI:7.5,-5.5;HR:45.1,15.2;CU:21.5,-79.5;CY:35,33;CZ:49.8,15.5;DK:56,10;DJ:11.8,42.6;DO:18.9,-70.5;EC:-1.4,-78.5;EG:26.8,30.8;SV:13.8,-88.9;GQ:1.6,10.5;ER:15.2,39.8;EE:58.7,25.5;SZ:-26.5,31.5;ET:9,39.5;FJ:-17.7,178;FI:64,26;FR:46.6,2.4;GA:-0.8,11.6;GM:13.4,-15.4;GE:42,43.5;DE:51,10.4;GH:7.9,-1.2;GR:39,22;GT:15.5,-90.3;GN:10.5,-11;GW:12,-15;GY:5,-58.9;HT:19,-72.7;HN:14.8,-86.6;HK:22.3,114.2;HU:47.2,19.4;IS:65,-18.5;IN:22,79;ID:-2,118;IR:32.5,54;IQ:33,43.7;IE:53.2,-8;IL:31.4,35;IT:42.8,12.5;JM:18.1,-77.3;JP:36.5,138;JO:31,36.5;KZ:48,67;KE:0.2,38;KP:40,127;KR:36.5,127.9;XK:42.6,20.9;KW:29.3,47.6;KG:41.5,74.6;LA:18.2,103.8;LV:56.9,24.9;LB:33.9,35.9;LS:-29.6,28.3;LR:6.5,-9.4;LY:27,17;LI:47.2,9.5;LT:55.3,23.9;LU:49.8,6.1;MO:22.2,113.5;MG:-19,46.7;MW:-13.5,34;MY:4,102;MV:3.2,73.2;ML:17,-3.5;MT:35.9,14.4;MR:20.3,-10.3;MU:-20.3,57.6;MX:23.6,-102.5;MD:47.2,28.5;MC:43.7,7.4;MN:46.8,103.8;ME:42.8,19.3;MA:31.8,-7;MZ:-18.7,35.5;MM:21,96;NA:-22,17;NP:28.4,84;NL:52.2,5.3;NZ:-41,172.5;NI:12.9,-85;NE:17.6,8.1;NG:9.1,8.7;MK:41.6,21.7;NO:62,10;OM:21,57;PK:30,69.3;PS:31.9,35.2;PA:8.5,-80;PG:-6.3,144;PY:-23.4,-58.4;PE:-9.2,-75;PH:12.9,122.8;PL:52,19.4;PT:39.6,-8;PR:18.2,-66.5;QA:25.3,51.2;RO:45.9,25;RU:61.5,96;RW:-2,29.9;SA:24,45;SN:14.5,-14.5;RS:44,21;SL:8.5,-11.8;SG:1.35,103.8;SK:48.7,19.7;SI:46.1,14.8;SO:5.2,46.2;ZA:-29,24.5;SS:7.3,30;ES:40.2,-3.6;LK:7.9,80.7;SD:15.6,30;SR:4,-56;SE:62,15;CH:46.8,8.2;SY:35,38;TW:23.7,121;TJ:38.9,71;TZ:-6.3,34.9;TH:15.5,101;TL:-8.8,125.9;TG:8.6,0.8;TT:10.5,-61.3;TN:34,9;TR:39,35;TM:39,59.5;UG:1.3,32.4;UA:49,32;AE:24,54;GB:54,-2.5;US:39.8,-98.6;UY:-32.8,-56;UZ:41.4,64.6;VE:7,-66;VN:16,106;YE:15.5,47.5;ZM:-13.5,27.8;ZW:-19,29.8;GL:72,-40;NC:-21.3,165.5;PF:-17.7,-149.4;RE:-21.1,55.5;GU:13.4,144.8;AW:12.5,-70;CW:12.2,-69;FO:62,-6.8;GD:12.1,-61.7;AG:17.1,-61.8;SC:-4.7,55.5;WS:-13.6,-172.3;VU:-16,167;BM:32.3,-64.8;KY:19.3,-81.3;GP:16.2,-61.6;MQ:14.6,-61;GF:4,-53;SM:43.9,12.5;JE:49.2,-2.1;GI:36.1,-5.4'.split(';').map(p=>{const[k,v]=p.split(':');return[k,v.split(',').map(Number)]}));
+const cn=k=>{if(!k||k==='??')return'Unknown affiliation';try{return new Intl.DisplayNames(['en'],{type:'region'}).of(k)}catch(e){return k}};
+let LANDP='';
+function landPath(){if(LANDP)return LANDP;const b=atob(LAND);let d='';for(let r=0;r<90;r++)for(let c=0;c<180;c++){const i=r*180+c;if((b.charCodeAt(i>>3)>>(7-(i&7)))&1)d+='M'+(c*2+.3)+' '+(r*2+.3)+'h1.4v1.4h-1.4z'}return LANDP=d}
+const MAP={k:1,x:0,y:0},CO={},CA={},LBS={},PROF={},PT=new Map();let dragged=0;
+const CITV=[['papers','Papers citing you'],['authors','Authors citing you']],LBM=[['papers','Papers'],['cites','Citations'],['h','h-index (topic)']];
+function clampMap(){MAP.x=Math.min(0,Math.max(360-360*MAP.k,MAP.x));MAP.y=Math.min(6-6*MAP.k,Math.max(148-148*MAP.k,MAP.y))}
+function mapT(){const g=$('#mg');if(!g)return;g.setAttribute('transform','translate('+MAP.x+' '+MAP.y+') scale('+MAP.k+')');document.querySelectorAll('#mg .bub').forEach(c=>c.setAttribute('r',c.dataset.r/MAP.k));document.querySelectorAll('#mg text').forEach(t=>t.setAttribute('font-size',6/MAP.k))}
+function mapZoom(f,cx,cy){const k=Math.min(14,Math.max(1,MAP.k*f)),r=k/MAP.k;MAP.x=cx-(cx-MAP.x)*r;MAP.y=cy-(cy-MAP.y)*r;MAP.k=k;clampMap();mapT()}
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#map')){PT.set(e.pointerId,[e.clientX,e.clientY]);dragged=0}});
+document.addEventListener('pointermove',e=>{
+  if(!PT.has(e.pointerId))return;const svg=$('#map');if(!svg)return;const R=svg.getBoundingClientRect(),sx=360/R.width,sy=142/R.height,o=PT.get(e.pointerId);
+  if(PT.size===1){const mx=e.clientX-o[0],my=e.clientY-o[1];dragged+=Math.abs(mx)+Math.abs(my);MAP.x+=mx*sx;MAP.y+=my*sy;clampMap();mapT();PT.set(e.pointerId,[e.clientX,e.clientY])}
+  else if(PT.size===2){const ids=[...PT.keys()],a=PT.get(ids[0]),b=PT.get(ids[1]),before=Math.hypot(a[0]-b[0],a[1]-b[1]);PT.set(e.pointerId,[e.clientX,e.clientY]);const a2=PT.get(ids[0]),b2=PT.get(ids[1]),after=Math.hypot(a2[0]-b2[0],a2[1]-b2[1]);dragged+=10;if(before>0)mapZoom(after/before,((a2[0]+b2[0])/2-R.left)*sx,6+((a2[1]+b2[1])/2-R.top)*sy)}
+});
+const pend=e=>PT.delete(e.pointerId);document.addEventListener('pointerup',pend);document.addEventListener('pointercancel',pend);
+document.addEventListener('wheel',e=>{const svg=e.target.closest&&e.target.closest('#map');if(!svg)return;e.preventDefault();const R=svg.getBoundingClientRect();mapZoom(e.deltaY<0?1.25:.8,(e.clientX-R.left)*360/R.width,6+(e.clientY-R.top)*142/R.height)},{passive:false});
+async function authBatch(ids){
+  const out=new Map(),f='/authors?per-page=50&select=id,display_name,last_known_institutions,works_count,cited_by_count,summary_stats&filter=';
+  for(let i=0;i<ids.length;i+=50){const ch=ids.slice(i,i+50).join('|');let j;
+    try{j=await api(f+'openalex:'+ch,864e5)}catch(e){if(quota)throw e;j=await api(f+'ids.openalex:'+ch,864e5)}
+    for(const a of j.results)out.set(sid(a.id),a)}
+  return out;
+}
+async function loadCo(force){
+  if(!S.me)return;const c=S.co;if(c&&c.id===S.me.id&&c.min5&&!force&&Date.now()-c.t<7*DAY)return;
+  CO.busy=true;CO.err='';view();
+  try{
+    const m=new Map();
+    for(let p=1;p<=3;p++){
+      const j=await api('/works?filter=author.id:'+S.me.id+'&per-page=200&page='+p+'&select=id,authorships',864e5);
+      for(const w of j.results)for(const a of w.authorships||[]){const id=a.author&&a.author.id?sid(a.author.id):'';if(!id||id===S.me.id)continue;const e=m.get(id)||{id,name:a.author.display_name,n:0};e.n++;m.set(id,e)}
+      if(j.results.length<200)break;
+    }
+    const top=[...m.values()].filter(x=>x.n>=5).sort((a,b)=>b.n-a.n||String(a.name).localeCompare(String(b.name))),info=await authBatch(top.map(x=>x.id));
+    for(const x of top){const a=info.get(x.id);if(a){const ins=(a.last_known_institutions||[])[0]||{};x.cc=(ins.country_code||'').toUpperCase();x.inst=ins.display_name||'';x.wc=a.works_count;x.cb=a.cited_by_count;x.h=a.summary_stats&&a.summary_stats.h_index}}
+    S.co={t:Date.now(),id:S.me.id,min5:true,list:top,total:m.size};save();
+  }catch(e){CO.err=e.message}
+  CO.busy=false;view();
+}
+function coView(){
+  let h='<h2>Top co-authors map</h2>';
+  if(!S.me)return h+EMPTY('Set your profile on Home first.');
+  const c=S.co&&S.co.id===S.me.id&&S.co.min5?S.co:null;
+  if(!c)return h+(CO.busy?EMPTY('Finding your top co-authors in OpenAlex…'):(CO.err?'<div class="msg e">'+esc(CO.err)+'</div>':'<p class="sub">See where your top co-authors (at least 5 joint publications) work, ranked by most co-authored papers and placed by country of their current affiliation.</p>')+'<button class="p" data-act="coload">Load top co-authors</button>');
+  const list=c.list.filter(x=>x.n>=5).slice().sort((a,b)=>b.n-a.n||String(a.name).localeCompare(String(b.name)));
+  const g={};for(const x of list){const k=x.cc||'??';(g[k]=g[k]||[]).push(x)}
+  const cs=Object.entries(g).map(([k,a])=>({k,a,n:a.length,j:a.reduce((s,x)=>s+x.n,0)})).sort((p,q)=>q.j-p.j||q.n-p.n);
+  const bub=cs.filter(x=>CEN[x.k]).map(x=>{const r=Math.min(20,4.5+2.4*Math.sqrt(x.n)),[la,lo]=CEN[x.k];return'<circle class="bub'+(CO.cc===x.k?' on':'')+'" data-cc="'+x.k+'" data-r="'+r.toFixed(1)+'" cx="'+(lo+180)+'" cy="'+(90-la)+'" r="'+(r/MAP.k).toFixed(2)+'"><title>'+esc(cn(x.k))+': '+x.n+'</title></circle>'+(x.n>1&&r>=8?'<text x="'+(lo+180)+'" y="'+(90-la+2)+'" font-size="'+(6/MAP.k).toFixed(2)+'">'+x.n+'</text>':'')}).join('');
+  h+='<p class="sub">'+(list.length?list.length+' top co-author'+(list.length===1?'':'s')+' with at least 5 joint publications, ranked by most co-authored papers and placed by the country of their current affiliation in OpenAlex. Drag to move, pinch or use + and − to zoom, tap a bubble for the people there.':'No co-authors with at least 5 joint publications found yet.')+'</p>'
+   +'<div class="mapbox"><svg id="map" viewBox="0 6 360 142" role="img" aria-label="Map of your top co-authors by country"><g id="mg" transform="translate('+MAP.x+' '+MAP.y+') scale('+MAP.k+')"><path d="'+landPath()+'" fill="currentColor" opacity=".3"/>'+bub+'</g></svg><div class="mapbtn"><button data-mz="1.6" aria-label="Zoom in">+</button><button data-mz="0.625" aria-label="Zoom out">−</button><button data-mz="0" aria-label="Reset map" style="font-size:13px">1×</button></div></div>';
+  if(CO.cc&&g[CO.cc]){const a=g[CO.cc].slice().sort((p,q)=>q.n-p.n);h+='<h2>'+esc(cn(CO.cc))+' · '+a.length+'</h2>'+pager('co',a.length)+page(a,'co').map(x=>'<div class="item"><div class="t"><button class="l" data-prof="'+esc(x.id)+'" style="font:inherit;font-weight:700;text-align:left">'+esc(x.name)+'</button></div><div class="k">'+esc(x.inst||'No institution listed')+'</div><div class="k"><b>'+x.n+'</b> joint paper'+(x.n===1?'':'s')+(x.h!=null?' · h-index '+x.h:'')+'</div></div>').join('')+pager('co',a.length)}
+  if(list.length){
+    h+='<h2>Top co-authors ranking</h2>'+pager('corank',list.length)+page(list,'corank').map((x,i)=>{const rk=(pg.corank||0)*S.pp+i+1;return'<div class="item"><div class="k"><b>#'+rk+'</b>'+(x.cc?' · '+esc(cn(x.cc)):'')+'</div><div class="t"><button class="l" data-prof="'+esc(x.id)+'" style="font:inherit;font-weight:700;text-align:left">'+esc(x.name)+'</button></div><div class="k">'+esc(x.inst||'No institution listed')+'</div><div class="k"><b>'+x.n+'</b> joint publication'+(x.n===1?'':'s')+(x.h!=null?' · h-index '+x.h:'')+'</div></div>'}).join('')+pager('corank',list.length)
+     +'<h2>Countries</h2>'+cs.map(x=>'<button class="crow" data-cc="'+x.k+'"><span>'+esc(cn(x.k))+'</span><span class="k">'+x.n+' co-author'+(x.n===1?'':'s')+' · '+x.j+' joint papers</span></button>').join('');
+  }
+  h+='<div class="row" style="margin-top:10px"><button data-act="coload">Refresh top co-authors</button></div>'+(CO.err?'<div class="msg e">'+esc(CO.err)+'</div>':'');
+  return h;
+}
+async function openProf(id){PROF.id=id;PROF.d=null;PROF.err='';PROF.busy=true;view();try{PROF.d=await api('/authors/'+id+'?select=display_name,works_count,cited_by_count,summary_stats,last_known_institutions,ids',36e5)}catch(e){PROF.err=e.message}PROF.busy=false;view()}
+function sheetHTML(){
+  if(!PROF.id)return'';const d=PROF.d,x=(S.co&&S.co.list||[]).find(y=>y.id===PROF.id)||{},ins=d?((d.last_known_institutions||[])[0]||{}):{},following=S.r.some(r=>r.id===PROF.id),you=S.me&&S.me.id===PROF.id;
+  let b='<div class="sheet-bg" data-act="pclose"></div><div class="sheet" role="dialog" aria-label="Researcher profile"><div class="rc"><div class="t">'+esc(d?d.display_name:x.name||'Researcher')+'</div><button class="l" data-act="pclose">Close</button></div>';
+  if(PROF.busy)b+=EMPTY('Loading…');
+  if(PROF.err)b+='<div class="msg e">'+esc(PROF.err)+'</div>';
+  if(d){
+    b+='<div class="k">'+esc(ins.display_name||'No institution listed')+(ins.country_code?' · '+esc(cn(ins.country_code.toUpperCase())):'')+'</div>'
+     +'<div class="stats"><div><b>'+(d.works_count||0)+'</b><span>Papers</span></div><div><b>'+(d.cited_by_count||0)+'</b><span>Citations</span></div><div><b>'+(d.summary_stats&&d.summary_stats.h_index!=null?d.summary_stats.h_index:'–')+'</b><span>h-index</span></div></div>'
+     +(x.n?'<p class="sub"><b>'+x.n+'</b> paper'+(x.n===1?'':'s')+' written with you</p>':'')
+     +'<div class="row" style="margin-top:12px">'+(you?'<button disabled>This is you</button>':following?'<button disabled>Following</button>':'<button class="p" data-follow="'+esc(PROF.id)+'">Follow</button>')+'<a href="'+su('https://openalex.org/'+PROF.id)+'" target="_blank" rel="noopener"><button type="button">OpenAlex</button></a>'+(d.ids&&d.ids.orcid?'<a href="'+su(d.ids.orcid)+'" target="_blank" rel="noopener"><button type="button">ORCID</button></a>':'')+'</div>';
+  }
+  return b+'</div>';
+}
+async function loadCA(force){
+  if(!S.me||!S.me.works)return;const c=S.ca;if(c&&c.id===S.me.id&&!force&&Date.now()-c.t<DAY)return;
+  CA.busy=true;CA.err='';view();
+  try{
+    const ids=Object.entries(S.me.works).sort((a,b)=>b[1][0]-a[1][0]).map(x=>sid(x[0])).slice(0,300),m=new Map();let total=0;
+    for(let i=0;i<ids.length;i+=50){
+      const f='/works?filter=cites:'+ids.slice(i,i+50).join('|'),[g,t]=await Promise.all([api(f+'&group_by=authorships.author.id',864e5),api(f+'&per-page=1&select=id',864e5)]);
+      total+=(t.meta&&t.meta.count)||0;
+      for(const x of g.group_by||[]){const id=sid(x.key),e=m.get(id)||{id,name:x.key_display_name,n:0};e.n+=x.count;m.set(id,e)}
+    }
+    S.ca={t:Date.now(),id:S.me.id,rows:[...m.values()].sort((a,b)=>b.n-a.n).slice(0,200),total,self:(m.get(S.me.id)||{n:0}).n,multi:ids.length>50};save();
+  }catch(e){CA.err=e.message}
+  CA.busy=false;view();
+}
+function caView(){
+  const c=S.ca&&S.me&&S.ca.id===S.me.id?S.ca:null;
+  if(!S.me)return EMPTY('Set your profile on the Home tab first.');
+  if(!c)return CA.busy?EMPTY('Counting the authors of your citing papers…'):(CA.err?'<div class="msg e">'+esc(CA.err)+'</div>':'')+'<button class="p" data-act="caload">Load ranking</button>';
+  const mx=c.rows[0]?c.rows[0].n:1,rows=c.rows.map((r,i)=>({...r,rk:i+1}));
+  return'<p class="sub">Authors on the '+c.total.toLocaleString('en')+' papers that cite you, ranked by how many of those papers they appear on. You are included: the row marked <b>You</b> shows your self-citations ('+c.self+' citing paper'+(c.self===1?'':'s')+', '+(c.total?Math.round(100*c.self/c.total):0)+'%).'+(c.multi?' You have more than 50 papers, so a paper that cites several of them may be counted more than once.':'')+'</p>'
+   +pager('ca',rows.length)+page(rows,'ca').map(r=>'<div class="item'+(S.me.id===r.id?' me':'')+'"><div class="t"><button class="l" data-prof="'+esc(r.id)+'" style="font:inherit;font-weight:700;text-align:left">'+esc(r.name)+'</button>'+(S.me.id===r.id?'<span class="nw">You</span>':'')+'</div><div class="k"><b>#'+r.rk+'</b> · '+r.n+' citing paper'+(r.n===1?'':'s')+'</div><div class="bar"><i style="width:'+Math.max(2,Math.round(100*r.n/mx))+'%"></i></div></div>').join('')+pager('ca',rows.length)+'<div class="row" style="margin-top:10px"><button data-act="caload">Refresh ranking</button></div>';
+}
+async function loadLB(){
+  const L=S.lb,f0=L.topic?'primary_topic.id:'+L.topic.id:'';
+  if(!f0){LBS.err='Choose an OpenAlex topic first.';view();return}
+  const f=f0+(L.period!=='all'?',from_publication_date:'+(CY()-(+L.period)+1)+'-01-01':'')+',type:article|review',c=S.lbc[f];
+  LBS.key=f;LBS.err='';if(c&&Date.now()-c.t<DAY){view();return}
+  LBS.busy=true;view();
+  try{
+    const sel='&select=id,cited_by_count,authorships',base='/works?filter='+f,[g,p1,p2]=await Promise.all([api(base+'&group_by=authorships.author.id',864e5),api(base+'&sort=cited_by_count:desc&per-page=200&page=1'+sel,864e5),api(base+'&sort=cited_by_count:desc&per-page=200&page=2'+sel,864e5)]);
+    const A=new Map(),gp=new Map((g.group_by||[]).map(x=>[sid(x.key),x]));
+    for(const w of[...p1.results,...p2.results])for(const a of w.authorships||[]){const id=a.author&&a.author.id?sid(a.author.id):'';if(!id)continue;const e=A.get(id)||{id,name:a.author.display_name,sp:0,cs:[]};e.sp++;e.cs.push(w.cited_by_count||0);A.set(id,e)}
+    let rows=[...A.values()].map(e=>{const cs=e.cs.sort((a,b)=>b-a),cit=cs.reduce((s,x)=>s+x,0);let h=0;while(h<cs.length&&cs[h]>=h+1)h++;return{id:e.id,name:e.name,papers:gp.has(e.id)?gp.get(e.id).count:e.sp,cites:cit,h}});
+    for(const[id,x]of gp)if(!A.has(id))rows.push({id,name:x.key_display_name,papers:x.count,cites:0,h:0});
+    const byP=rows.slice().sort((a,b)=>b.papers-a.papers).slice(0,100),byC=rows.slice().sort((a,b)=>b.cites-a.cites).slice(0,100),keep=new Map([...byP,...byC].map(r=>[r.id,r]));
+    rows=[...keep.values()];
+    const cand=[...new Set([...byP.slice(0,50),...byC.slice(0,50)].map(r=>r.id))],info=await authBatch(cand);
+    for(const r of rows){const a=info.get(r.id);if(a){const ins=(a.last_known_institutions||[])[0]||{};r.inst=ins.display_name||'';r.cc=(ins.country_code||'').toUpperCase()}}
+    S.lbc[f]={t:Date.now(),rows};const ks=Object.keys(S.lbc);if(ks.length>3)delete S.lbc[ks.sort((p,q)=>S.lbc[p].t-S.lbc[q].t)[0]];
+    save();
+  }catch(e){LBS.err=e.message}
+  LBS.busy=false;for(const x in pg)pg[x]=0;view();
+}
+function lbView(){
+  const L=S.lb,c=LBS.key&&S.lbc[LBS.key],fm=(k,v)=>v==null?'–':Math.round(v).toLocaleString('en');
+  let h='<h2>Leaderboard</h2><p class="sub">Rank researchers on an OpenAlex topic. Paper counts cover every matching paper on the topic. Citation and topic h-index figures use the 400 most-cited papers on the topic, so they describe the top of the field. Treat rankings as a starting point: author profiles in OpenAlex can be split or merged, and these metrics favour senior researchers.</p>';
+  h+=L.topic?'<div class="item"><div class="k">OpenAlex topic</div><div class="t">'+esc(L.topic.name)+'</div><button class="l" data-act="lbtopicx">Change topic</button></div><button class="p" data-act="lbrun">Rank</button>':addForm('ltopic','Search OpenAlex topics, e.g. fire dynamics');
+  h+='<div class="row" style="margin:10px 0"><span class="k" style="align-self:center">Period</span><select data-lbper aria-label="Period">'+[['all','All years'],['10','Last 10 years'],['5','Last 5 years']].map(([v,l])=>'<option value="'+v+'"'+(L.period===v?' selected':'')+'>'+l+'</option>').join('')+'</select></div>';
+  if(LBS.busy)h+=EMPTY('Ranking from OpenAlex…');
+  if(LBS.err)h+='<div class="msg e">'+esc(LBS.err)+'</div>';
+  if(c){
+    const m=S.sort.lbm,rows=c.rows.slice().sort((a,b)=>(b[m]||0)-(a[m]||0)).map((r,i)=>({...r,rk:i+1}));
+    h+=sortbar('lbm',LBM)+pager('lb',rows.length)+page(rows,'lb').map(r=>'<div class="item"><div class="k"><b>#'+r.rk+'</b>'+(r.cc?' · '+esc(cn(r.cc)):'')+'</div><div class="t"><button class="l" data-prof="'+esc(r.id)+'" style="font:inherit;font-weight:700;text-align:left">'+esc(r.name)+'</button></div>'+(r.inst?'<div class="k">'+esc(r.inst)+'</div>':'')+'<div class="k">'+LBM.map(([k,l])=>(m===k?'<b>':'')+l+' '+fm(k,r[k])+(m===k?'</b>':'')).join(' · ')+'</div></div>').join('')+pager('lb',rows.length);
+  }
+  return h;
+}
 async function refresh(force){
+  if(force)quota=false;
   if(busy||!(S.me||S.r.length||S.j.length))return;busy=true;
   const b=$('#refresh');b.disabled=true;b.textContent='Checking…';$('#status').textContent='Checking OpenAlex…';
   let err='';const run=async f=>{try{return await f()}catch(e){err=e.message}};
@@ -327,11 +494,12 @@ document.addEventListener('submit',async ev=>{
   try{
     let res;
     if(kind==='journal'){const is=q.match(/\d{4}-\d{3}[\dX]/i);res=is?[await api('/sources/issn:'+is[0])]:(await api('/sources?search='+encodeURIComponent(q)+'&filter=type:journal&per-page=6')).results}
+    else if(kind==='ltopic')res=(await api('/topics?search='+encodeURIComponent(q)+'&per-page=6',864e5)).results;
     else{const id=q.match(/A\d{5,}/i),or=q.match(/\d{4}-\d{4}-\d{4}-\d{3}[\dX]/i);
       res=id?[await api('/authors/'+id[0].toUpperCase())]:or?[await api('/authors/orcid:'+or[0])]:(await api('/authors?search='+encodeURIComponent(q)+'&per-page=6')).results}
     if(!res.length){setMsg(box,'Nothing found. Try another spelling'+(kind==='journal'?' or the ISSN.':' or an ORCID.'),true);return}
     box._res=res;setMsg(box,'Choose the right one:');
-    pk.innerHTML=res.map((a,i)=>'<button class="pick" data-i="'+i+'">'+esc(a.display_name)+'<small>'+esc(kind==='journal'?(a.host_organization_name||'')+' · '+a.works_count+' papers':(inst(a)||'No institution')+' · '+a.works_count+' papers · '+a.cited_by_count+' citations')+'</small></button>').join('');
+    pk.innerHTML=res.map((a,i)=>'<button class="pick" data-i="'+i+'">'+esc(a.display_name)+'<small>'+esc(kind==='ltopic'?((a.subfield&&a.subfield.display_name)||'')+' · '+(a.works_count||0)+' works':kind==='journal'?(a.host_organization_name||'')+' · '+a.works_count+' papers':(inst(a)||'No institution')+' · '+a.works_count+' papers · '+a.cited_by_count+' citations')+'</small></button>').join('');
   }catch(e){setMsg(box,e.message+'. Check your connection and try again.',true)}
 });
 const findP0=id=>{for(const j of S.j){const p=(j.papers||[]).find(x=>x.id===id);if(p)return{...p,jn:j.name}}const c=(S.cit.list||[]).find(x=>x.id===id);return c&&{...c,jn:'Cites you'}};
@@ -341,20 +509,30 @@ document.addEventListener('click',async ev=>{
   if(pick){
     const box=pick.closest('.add'),a=box._res[pick.dataset.i],kind=box.dataset.kind,id=sid(a.id);
     if(kind==='journal'){if(S.j.some(x=>x.id===id)){setMsg(box,'You already follow this journal.',true);return}S.j.push({id,name:a.display_name,sub:a.host_organization_name||'',wd:(a.ids&&a.ids.wikidata)||'',papers:[],seen:null,checked:0})}
+    else if(kind==='ltopic'){S.lb.topic={id,name:a.display_name};save();view();await loadLB();return}
     else if(kind==='cmpa'||kind==='cmpb'){S.cmp[kind[3]]={id,name:a.display_name,inst:inst(a)};save();view();await loadCmp();return}
     else if(kind==='me'){S.me={id,name:a.display_name,inst:inst(a),works:null,total:a.works_count,cites:a.cited_by_count,checked:0};S.r=S.r.filter(x=>x.id!==id);S.cit={list:[],checked:0}}
     else{if(S.r.some(x=>x.id===id)||(S.me&&S.me.id===id)){setMsg(box,'Already in your list.',true);return}S.r.push({id,name:a.display_name,inst:inst(a),works:null,total:a.works_count,cites:a.cited_by_count,checked:0})}
     save();view();await refresh();return;
   }
-  if(t.dataset.tab){tab=t.dataset.tab;view();scrollTo(0,0);if(tab==='compare'&&[S.cmp.a,S.cmp.b].some(x=>x&&!S.sc[x.id]))loadCmp();return}
+  if(t.dataset.tab){tab=t.dataset.tab;view();scrollTo(0,0);if(tab==='compare'&&[S.cmp.a,S.cmp.b].some(x=>x&&!S.sc[x.id]))loadCmp();if(tab==='co')loadCo();if(tab==='cites'&&S.sort.citv==='authors')loadCA();return}
   if(t.dataset.act==='nokey'){S.key='';save();view();return}
+  const bb=t.closest('[data-cc]');if(bb){if(dragged>6)return;CO.cc=CO.cc===bb.dataset.cc?null:bb.dataset.cc;pg.co=0;view();return}
+  if(t.dataset.mz!==undefined){const z=+t.dataset.mz;if(!z){MAP.k=1;MAP.x=0;MAP.y=0;mapT()}else mapZoom(z,180,77);return}
+  if(t.dataset.prof){openProf(t.dataset.prof);return}
+  if(t.dataset.act==='pclose'){PROF.id=null;view();return}
+  if(t.dataset.follow){const d=PROF.d,id=t.dataset.follow;if(d&&!S.r.some(r=>r.id===id)&&!(S.me&&S.me.id===id)){S.r.push({id,name:d.display_name,inst:inst(d),works:null,total:d.works_count,cites:d.cited_by_count,checked:0});save();view();await refresh()}return}
+  if(t.dataset.act==='coload'){await loadCo(true);return}
+  if(t.dataset.act==='caload'){await loadCA(true);return}
+  if(t.dataset.act==='lbtopicx'){S.lb.topic=null;save();view();return}
+  if(t.dataset.act==='lbrun'){await loadLB();return}
   if(t.dataset.act==='tsearch'){await runTopics();return}
   if(t.dataset.act==='tkme'){const K=(S.me&&S.me.kw)||{};for(const k of Object.keys(K).sort((a,b)=>K[b]-K[a]).slice(0,6))if(!S.tk.some(x=>x.k===k))S.tk.push({k,on:true});save();view();return}
   if(t.dataset.tk!==undefined){const i=+t.dataset.tk;S.tk[i].on=!S.tk[i].on;save();view();return}
   if(t.dataset.tkx!==undefined){S.tk.splice(+t.dataset.tkx,1);save();view();return}
   if(t.dataset.clr){S.cmp[t.dataset.clr]=null;save();view();return}
   if(t.dataset.cme&&S.me){S.cmp.a={id:S.me.id,name:S.me.name,inst:S.me.inst};save();view();await loadCmp();return}
-  if(t.dataset.sort){const[k,v]=t.dataset.sort.split(':');S.sort[k]=v;for(const x in pg)pg[x]=0;save();view();return}
+  if(t.dataset.sort){const[k,v]=t.dataset.sort.split(':');S.sort[k]=v;for(const x in pg)pg[x]=0;save();view();if(k==='citv'&&v==='authors')loadCA();return}
   if(t.dataset.act==='selall'){NOSEL.clear();view();return}
   if(t.dataset.act==='selnone'){S.sv.forEach(p=>NOSEL.add(p.id));view();return}
   if(t.dataset.act==='mail'){const ps=picked();if(!ps.length)return emsg('Select at least one paper.');if(!S.email)return emsg('Enter and save your email above first.');
@@ -380,6 +558,7 @@ document.addEventListener('click',async ev=>{
   if(t.id==='imp'){$('#file').click();return}
 });
 document.addEventListener('change',async ev=>{
+  if(ev.target.dataset.lbper!==undefined){S.lb.period=ev.target.value;save();if(S.lb.topic)loadLB();else view();return}
   if(ev.target.dataset.sel!==undefined){const id=ev.target.dataset.sel;ev.target.checked?NOSEL.delete(id):NOSEL.add(id);const y=scrollY;view();scrollTo(0,y);return}
   if(ev.target.dataset.pp!==undefined){S.pp=+ev.target.value;for(const k in pg)pg[k]=0;save();view();return}
   if(ev.target.id!=='file')return;const f=ev.target.files[0];ev.target.value='';if(!f)return;
